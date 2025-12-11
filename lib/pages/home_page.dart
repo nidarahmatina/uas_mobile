@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:uts_teori_mobile/pages/transportasi_page.dart';
-import '../services/place_service.dart';
-import '../models/place_model.dart';
-import '../widgets/place_card.dart';
+import '../services/meal_service.dart';
+import '../services/cocktail_service.dart';
+import '../models/meal_model.dart';
+import '../models/cocktail_model.dart';
+import '../widgets/meal_card.dart';
+import '../widgets/cocktail_card.dart';
 import '../utils/app_routes.dart';
 
 class HomePage extends StatefulWidget {
@@ -13,331 +15,338 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  final PlaceService _service = PlaceService();
-  late Future<List<Place>> _placesFuture;
-  List<Place> _allPlaces = [];
-  List<Place> _filteredPlaces = [];
-  String _query = '';
+  final MealService _mealService = MealService();
+  final CocktailService _drinkService = CocktailService();
+
+  String? selectedMode;
+
+  late Future<List<Meal>> _mealsFuture;
+  late Future<List<String>> _mealCategoryFuture;
+
+  late Future<List<Cocktail>> _drinkFuture;
+  late Future<List<String>> _drinkCategoryFuture;
+
+  List<Meal> _allMeals = [];
+  List<Meal> _filteredMeals = [];
+
+  List<Cocktail> _allDrinks = [];
+  List<Cocktail> _filteredDrinks = [];
+
+  String _query = "";
 
   @override
   void initState() {
     super.initState();
-    _placesFuture = _service.loadPlaces();
+    _mealsFuture = _mealService.fetchMeals();
+    _mealCategoryFuture = _mealService.fetchCategories();
+
+    _drinkFuture = _drinkService.fetchCocktailsByCategory("Cocktail");
+    _drinkCategoryFuture = _drinkService.fetchCategories();
   }
 
-  void _filterPlaces(String query) {
-    setState(() {
-      _query = query.toLowerCase();
-      _filteredPlaces = _allPlaces
-          .where((p) =>
-              p.name.toLowerCase().contains(_query) ||
-              p.location.toLowerCase().contains(_query))
-          .toList();
-    });
+  void _searchMeals(String text) async {
+    setState(() => _query = text);
+    if (text.isEmpty) {
+      _filteredMeals = _allMeals;
+      return;
+    }
+    _filteredMeals = await _mealService.searchMeals(text);
+    setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    const primary = Color(0xFF0E84E5);
-    const softGray = Color(0xFFF5F7FA);
-    const darkText = Color(0xFF222222);
+  void _searchDrinks(String text) async {
+    setState(() => _query = text);
+    if (text.isEmpty) {
+      _filteredDrinks = _allDrinks;
+      return;
+    }
+    _filteredDrinks = await _drinkService.searchDrinks(text);
+    setState(() {});
+  }
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          "Jelajahi Indonesia 🇮🇩",
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: darkText,
-            fontSize: 20,
+  Widget _buildModeSelector() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Text(
+            "Mau lihat apa hari ini?",
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.center,
           ),
-        ),
-        actions: const [
-          Icon(Icons.notifications_none, color: Colors.black87),
-          SizedBox(width: 16),
+          const SizedBox(height: 40),
+
+          _menuChoiceCard(
+            title: "Makanan",
+            subtitle: "Lihat berbagai resep dan menu lezat",
+            color1: Colors.orange,
+            color2: Colors.deepOrange,
+            icon: Icons.fastfood,
+            onTap: () => setState(() => selectedMode = "meal"),
+          ),
+
+          const SizedBox(height: 20),
+
+          _menuChoiceCard(
+            title: "Minuman",
+            subtitle: "Cocktail segar & minuman spesial",
+            color1: Colors.blue,
+            color2: Colors.blueAccent,
+            icon: Icons.local_drink,
+            onTap: () => setState(() => selectedMode = "drink"),
+          ),
         ],
-      ),
-
-      // =================== BODY ===================
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 🔍 Search bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: softGray,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: TextField(
-                decoration: const InputDecoration(
-                  icon: Icon(Icons.search, color: Colors.grey),
-                  hintText: 'Cari destinasi atau kota...',
-                  border: InputBorder.none,
-                ),
-                onChanged: _filterPlaces,
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // 🔹 Empat tombol utama sejajar di tengah
-            Center(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _FeatureButton(
-                    icon: Icons.place_rounded,
-                    label: 'Destinasi',
-                    color: Colors.blueGrey,
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      AppRoutes.placeList,
-                      arguments: 'Semua',
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  _FeatureButton(
-                    icon: Icons.confirmation_number_rounded,
-                    label: 'Tiket',
-                    color: Colors.blueGrey,
-                    onTap: () =>
-                        Navigator.pushNamed(context, AppRoutes.ticketPage),
-                  ),
-                  const SizedBox(width: 16),
-                  _FeatureButton(
-                    icon: Icons.event_note_rounded,
-                    label: 'Rencana',
-                    color: Colors.blueGrey,
-                    onTap: () =>
-                        Navigator.pushNamed(context, AppRoutes.rencanaPage),
-                  ),
-                  const SizedBox(width: 16),
-                  _FeatureButton(
-                    icon: Icons.directions_car_rounded,
-                    label: 'Transportasi',
-                    color: Colors.blueGrey,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const TransportasiPage()),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Konten utama
-            Expanded(
-              child: FutureBuilder<List<Place>>(
-                future: _placesFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    return Center(child: Text('Error: ${snapshot.error}'));
-                  }
-
-                  final places = snapshot.data ?? [];
-                  if (_allPlaces.isEmpty) _allPlaces = places;
-                  final tampilkan = _query.isEmpty ? places : _filteredPlaces;
-
-                  final populer = tampilkan.where((p) => p.isPopular).toList();
-                  final terbaru = tampilkan.where((p) => p.isNew).toList();
-
-                  return ListView(
-                    children: [
-                      // 🌴 Wisata Populer
-                      const Text(
-                        "Wisata Populer",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: darkText,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 190,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: populer.length,
-                          itemBuilder: (context, index) {
-                            final p = populer[index];
-                            return _PlaceHorizontalCard(p: p);
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      // 🆕 Wisata Terbaru
-                      const Text(
-                        "Wisata Terbaru",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: darkText,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      ...terbaru.map(
-                        (p) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: PlaceCard(
-                            place: p,
-                            onTap: () => Navigator.pushNamed(
-                              context,
-                              AppRoutes.placeDetail,
-                              arguments: p,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
-}
 
-// ========================
-// 🌟 Kartu Horizontal (Wisata Populer)
-// ========================
-class _PlaceHorizontalCard extends StatelessWidget {
-  final Place p;
-  const _PlaceHorizontalCard({required this.p});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => Navigator.pushNamed(context, AppRoutes.placeDetail, arguments: p),
+  Widget _menuChoiceCard({
+    required String title,
+    required String subtitle,
+    required Color color1,
+    required Color color2,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
       child: Container(
-        width: 240,
-        margin: const EdgeInsets.only(right: 12),
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(
+            colors: [color1.withOpacity(0.85), color2.withOpacity(0.85)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
+              color: color2.withOpacity(0.4),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            )
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(16)),
-              child: Image.network(
-                p.imageUrl,
-                width: 240,
-                height: 110,
-                fit: BoxFit.cover,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(10.0),
+            Icon(icon, color: Colors.white, size: 50),
+            const SizedBox(width: 20),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    p.name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on,
-                          size: 14, color: Colors.blueGrey),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          p.location,
-                          style: const TextStyle(
-                            color: Colors.black54,
-                            fontSize: 12,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
+                  const SizedBox(height: 6),
+                  Text(subtitle,
+                      style: TextStyle(
+                          fontSize: 15, color: Colors.white.withOpacity(0.9))),
                 ],
               ),
-            ),
+            )
           ],
         ),
       ),
     );
   }
-}
 
-// ========================
-// 🔘 Tombol Fitur Utama (modern & sejajar tengah)
-// ========================
-class _FeatureButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
+  Widget _buildSearchBar(String hint, Function(String) onChanged) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      decoration: BoxDecoration(
+        color: Colors.grey[100],
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: TextField(
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          icon: Icon(Icons.search, color: Colors.grey[600]),
+          hintText: hint,
+        ),
+      ),
+    );
+  }
 
-  const _FeatureButton({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
+  Widget _buildMealUI() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSearchBar("Cari makanan...", _searchMeals),
+        const SizedBox(height: 16),
+
+        SizedBox(
+          height: 40,
+          child: FutureBuilder<List<String>>(
+            future: _mealCategoryFuture,
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+              return ListView(
+                scrollDirection: Axis.horizontal,
+                children: snap.data!
+                    .map((cat) => GestureDetector(
+                          onTap: () => Navigator.pushNamed(
+                              context, AppRoutes.mealList,
+                              arguments: cat),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            margin: const EdgeInsets.only(right: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(cat,
+                                style: const TextStyle(
+                                    color: Colors.orange, fontWeight: FontWeight.bold)),
+                          ),
+                        ))
+                    .toList(),
+              );
+            },
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        Expanded(
+          child: FutureBuilder<List<Meal>>(
+            future: _mealsFuture,
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+
+              _allMeals = snap.data!;
+              final tampil = _query.isEmpty ? _allMeals : _filteredMeals;
+
+              return ListView(
+                children: tampil
+                    .map((m) => MealCard(
+                          meal: m,
+                          onTap: () => Navigator.pushNamed(
+                              context, AppRoutes.mealDetail,
+                              arguments: m.id),
+                        ))
+                    .toList(),
+              );
+            },
+          ),
+        )
+      ],
+    );
+  }
+
+  Widget _buildDrinkUI() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSearchBar("Cari minuman...", _searchDrinks),
+        const SizedBox(height: 16),
+
+        SizedBox(
+          height: 40,
+          child: FutureBuilder<List<String>>(
+            future: _drinkCategoryFuture,
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+              return ListView(
+                scrollDirection: Axis.horizontal,
+                children: snap.data!
+                    .map((cat) => GestureDetector(
+                          onTap: () => Navigator.pushNamed(
+                              context, AppRoutes.drinkList,
+                              arguments: cat),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            margin: const EdgeInsets.only(right: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(cat,
+                                style: const TextStyle(
+                                    color: Colors.blue, fontWeight: FontWeight.bold)),
+                          ),
+                        ))
+                    .toList(),
+              );
+            },
+          ),
+        ),
+
+        const SizedBox(height: 20),
+
+        Expanded(
+          child: FutureBuilder<List<Cocktail>>(
+            future: _drinkFuture,
+            builder: (context, snap) {
+              if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+
+              _allDrinks = snap.data!;
+              final tampil = _query.isEmpty ? _allDrinks : _filteredDrinks;
+
+              return ListView(
+                children: tampil
+                    .map((c) => CocktailCard(
+                          drink: c,
+                          onTap: () => Navigator.pushNamed(
+                              context, AppRoutes.drinkDetail,
+                              arguments: c.id),
+                        ))
+                    .toList(),
+              );
+            },
+          ),
+        )
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(50),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withOpacity(0.3),
-                  blurRadius: 6,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Icon(icon, color: color, size: 28),
-          ),
+    if (selectedMode == null) return Scaffold(body: _buildModeSelector());
+
+    return Scaffold(
+      appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Colors.white,
+
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black87),
+          onPressed: () => setState(() => selectedMode = null),
         ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 13,
-            color: Colors.black87,
-          ),
+
+        title: Text(
+          selectedMode == "meal" ? "🍽 Makanan" : "🍹 Minuman",
+          style: const TextStyle(color: Colors.black87),
         ),
-      ],
+
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.favorite, color: Colors.red),
+            onPressed: () {
+              Navigator.pushNamed(context, AppRoutes.favoritePage);
+            },
+          ),
+
+          // ⭐ TOMBOL MENUJU PLANNER
+          IconButton(
+            icon: const Icon(Icons.calendar_month, color: Colors.deepPurple),
+            onPressed: () {
+              Navigator.pushNamed(context, AppRoutes.plannerPage);
+            },
+          ),
+        ],
+      ),
+
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: selectedMode == "meal" ? _buildMealUI() : _buildDrinkUI(),
+      ),
     );
   }
 }
